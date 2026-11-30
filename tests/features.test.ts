@@ -284,3 +284,26 @@ test('búsqueda en Open Food Facts: reintenta si está saturado y distingue la f
     if (nav) Object.defineProperty(globalThis, 'navigator', nav);
   }
 });
+
+// ── Enlace con los datos de una cita ─────────────────────────────
+import { mergeProfilePatch } from '../src/lib/profile.ts';
+
+test('cita por enlace: actualiza datos del dietista y conserva la semana', () => {
+  const cur = { ...DEFAULT_PROFILE, semana: [{ dow: 0, sesion: 'Pierna', hora: '17:00' }], diasEntrenoSemana: 1 };
+  const next = mergeProfilePatch(cur, {
+    fecha: '2026-11-28', peso: 105.1, mlg: 55.1, pctGrasa: 47.6, kgGrasa: 50, gmtNeat: 2015, gastoEntreno: 400, objetivo: 'deficit',
+    descanso: { kcal: 1610, hc: 170, prot: 120, grasa: 50, raciones: '17.12.5' },
+    entreno: { kcal: 1890, hc: 240, prot: 120, grasa: 50, raciones: '24.12.5' },
+    semana: [], hackeo: 1,
+  })!;
+  assert.deepEqual(next.semana, cur.semana);
+  assert.equal(next.diasEntrenoSemana, 1);
+  assert.equal(next.peso, 105.1);
+  assert.equal(next.talla, cur.talla); // no venía: se queda
+  assert.equal(next.entreno.raciones, '24.12.5');
+  assert.equal((next as any).hackeo, undefined);
+  // Macros incompletos o valores raros: no se aplica nada.
+  assert.equal(mergeProfilePatch(cur, { descanso: { kcal: 1610 } }), null);
+  assert.equal(mergeProfilePatch(cur, { peso: 'mucho', objetivo: 'otro' }), null);
+  assert.equal(mergeProfilePatch(cur, null), null);
+});

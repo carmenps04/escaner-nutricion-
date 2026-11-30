@@ -116,6 +116,36 @@ export function saveProfile(p: Profile): void {
   } catch { /* ignorar */ }
 }
 
+/** Clave de los enlaces que traen solo los datos de una cita (no se guarda tal cual). */
+export const PATCH_KEY = 'escaner.perfil.parche.v1';
+
+const NUM_FIELDS = ['peso', 'talla', 'mlg', 'pctGrasa', 'kgGrasa', 'gmtNeat', 'gastoEntreno', 'protGKg', 'deficitPct'] as const;
+const okNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v < 100000;
+const okDay = (d: any): d is DayPlan => d && [d.kcal, d.hc, d.prot, d.grasa].every(okNum) && d.kcal > 0;
+
+/**
+ * Junta los datos de una cita (composición, gasto, objetivo y macros) con el perfil actual sin tocar lo
+ * que no es del dietista, como la semana de entrenos. Solo se aceptan campos conocidos con valores
+ * válidos; devuelve null si el parche no trae nada aprovechable o los macros están mal.
+ */
+export function mergeProfilePatch(current: Profile, patch: unknown): Profile | null {
+  if (!patch || typeof patch !== 'object') return null;
+  const x = patch as Record<string, unknown>;
+  const next: Profile = { ...current };
+  let used = 0;
+  if (typeof x.fecha === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(x.fecha)) { next.fecha = x.fecha; used++; }
+  for (const k of NUM_FIELDS) if (okNum(x[k])) { (next as any)[k] = x[k]; used++; }
+  if (typeof x.objetivo === 'string' && x.objetivo in OBJETIVOS) { next.objetivo = x.objetivo as Objetivo; used++; }
+  for (const k of ['descanso', 'entreno'] as const) {
+    if (x[k] === undefined) continue;
+    if (!okDay(x[k])) return null;
+    const d = x[k] as DayPlan;
+    next[k] = { kcal: d.kcal, hc: d.hc, prot: d.prot, grasa: d.grasa, ...(typeof d.raciones === 'string' ? { raciones: d.raciones.slice(0, 20) } : {}) };
+    used++;
+  }
+  return used ? next : null;
+}
+
 export function loadCitas(): CitaResumen[] {
   try {
     const raw = localStorage.getItem(HIST);

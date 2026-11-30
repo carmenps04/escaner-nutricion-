@@ -138,7 +138,7 @@ export default function DataCard({ toast, pending, onPendingDone }: Props) {
         <div className="cita-confirm data-confirm" ref={confirmBox}>
           <span>
             {linkWarning}
-            Se cargarán: {[s.perfil && 'tu perfil', s.productos && `${s.productos} ${s.productos === 1 ? 'producto' : 'productos'}`, s.dias && `${s.dias} ${s.dias === 1 ? 'día' : 'días'} de diario`, s.citas && `${s.citas} ${s.citas === 1 ? 'cita' : 'citas'}`, s.plan && 'el plan del dietista'].filter(Boolean).join(', ')}.
+            Se cargarán: {[s.perfil && 'tu perfil', s.cita && 'los datos de tu última cita (composición, gasto y macros; tu semana de entrenos se queda igual)', s.productos && `${s.productos} ${s.productos === 1 ? 'producto' : 'productos'}`, s.dias && `${s.dias} ${s.dias === 1 ? 'día' : 'días'} de diario`, s.citas && `${s.citas} ${s.citas === 1 ? 'cita' : 'citas'}`, s.plan && 'el plan del dietista'].filter(Boolean).join(', ')}.
             Sustituye eso mismo en este dispositivo; lo demás no se toca.
           </span>
           <button className="btn ghost small-btn" onClick={cancel}>Cancelar</button>

@@ -1,6 +1,8 @@
 // Copia de seguridad y traspaso de datos entre Safari, la app de inicio y otros dispositivos.
 // Todo vive en localStorage; aquí se empaqueta en un código de texto o en un archivo .json.
 
+import { loadProfile, mergeProfilePatch, PATCH_KEY, saveProfile } from './profile.ts';
+
 export const KEYS = [
   'escaner.perfil.v1',
   'escaner.citas.v1',
@@ -95,6 +97,8 @@ export async function backupLink(pass: string, base = `${location.origin}${locat
 
 export interface ImportSummary {
   perfil: boolean;
+  /** Datos de una cita del dietista que se juntan con el perfil (la semana de entrenos no se toca). */
+  cita: boolean;
   productos: number;
   dias: number;
   citas: number;
@@ -107,6 +111,7 @@ function summarize(b: Backup): ImportSummary {
   };
   return {
     perfil: !!b.datos['escaner.perfil.v1'],
+    cita: !!b.datos[PATCH_KEY],
     productos: count('escaner.historial.v1', (v) => v.length),
     dias: count('escaner.diario.v1', (v) => Object.keys(v).length),
     citas: count('escaner.citas.v1', (v) => v.length),
@@ -155,6 +160,14 @@ export function applyBackup(b: Backup): ImportSummary {
     if (KEYS.includes(k) && typeof v === 'string') {
       try { localStorage.setItem(k, v); } catch { /* almacenamiento lleno */ }
     }
+  }
+  // Datos de la cita: se juntan con el perfil y se añaden a la evolución por citas.
+  const patch = b.datos[PATCH_KEY];
+  if (typeof patch === 'string') {
+    try {
+      const next = mergeProfilePatch(loadProfile(), JSON.parse(patch));
+      if (next) saveProfile(next);
+    } catch { /* parche dañado: se ignora */ }
   }
   return summarize(b);
 }
