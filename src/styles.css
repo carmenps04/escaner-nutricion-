@@ -457,7 +457,11 @@ details.how:not([open]) { gap: 0; }
 .plan-card h3 { font-size: 13px; margin: 14px 0 6px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
 .plan-card ul { margin: 0; padding-left: 18px; font-size: 14px; display: flex; flex-direction: column; gap: 3px; }
 .plan-days { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-@media (max-width: 600px) { .plan-days { grid-template-columns: 1fr; } }
+.plan-days.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+/* Raciones en una línea («1.1.0 (B: 1.3.0)»); si falta sitio, se parte el nombre de la comida. */
+.plan-days.three dl { grid-template-columns: minmax(0, 1fr) max-content; }
+.plan-days.three dd { white-space: nowrap; }
+@media (max-width: 600px) { .plan-days, .plan-days.three { grid-template-columns: 1fr; } }
 @media (max-width: 380px) { .entry-vs { padding-left: 0; } }
 .plan-remove { margin-top: 12px; align-self: flex-start; }
 

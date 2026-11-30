@@ -25,7 +25,10 @@ export interface DietPlan {
   fecha: string;
   comidas: {
     descanso: Partial<Record<PlanMeal, PlanMealDay>>;
+    /** Días de entreno; si el plan distingue la hora, es el entreno de mañana. */
     entreno: Partial<Record<PlanMeal, PlanMealDay>>;
+    /** Opcional: entreno de tarde (después de comer), con otro reparto entre comidas. */
+    entrenoTarde?: Partial<Record<PlanMeal, PlanMealDay>>;
   };
   verdura: { limite: number; limitadas: string[]; libres: string[]; texto: string };
   /** Gramos de cada fruta que hacen 1 ración (10 g de hidratos). */
@@ -65,9 +68,31 @@ export interface Target {
   grasa: number;
 }
 
-export function mealTarget(plan: DietPlan | null, meal: string, entreno: boolean): (Target & { day: PlanMealDay }) | null {
+/** Desde esta hora el entreno cuenta como «de tarde». */
+export const TARDE_DESDE = 12;
+
+export const esTarde = (hora?: string): boolean => {
+  const h = hora ? parseInt(hora, 10) : NaN;
+  return !isNaN(h) && h >= TARDE_DESDE;
+};
+
+export type Escenario = 'descanso' | 'entreno' | 'entrenoTarde';
+
+/**
+ * Columna del plan que toca: sin entreno, entreno de mañana o entreno de tarde. El de tarde solo si el
+ * plan lo trae y el entreno es a partir de las 12:00; sin hora, se usa el de mañana.
+ */
+export function escenario(plan: DietPlan | null, entreno: boolean, hora?: string): Escenario {
+  if (!entreno) return 'descanso';
+  return plan?.comidas.entrenoTarde && esTarde(hora) ? 'entrenoTarde' : 'entreno';
+}
+
+/** ¿El plan distingue entreno de mañana y de tarde? */
+export const hasTarde = (plan: DietPlan | null): boolean => !!plan?.comidas.entrenoTarde;
+
+export function mealTarget(plan: DietPlan | null, meal: string, entreno: boolean, hora?: string): (Target & { day: PlanMealDay }) | null {
   const key = MEAL_KEY[meal];
-  const day = key ? plan?.comidas[entreno ? 'entreno' : 'descanso'][key] : undefined;
+  const day = key ? plan?.comidas[escenario(plan, entreno, hora)]?.[key] : undefined;
   if (!day) return null;
   const m = day.raciones.match(/(\d+)\D+(\d+)\D+(\d+)/);
   if (!m) return null;

@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { ClipboardList, Dumbbell, Sofa } from 'lucide-react';
-import { deletePlan, loadPlan, type DietPlan, type PlanMeal } from '../lib/plan.ts';
+import { ClipboardList, Dumbbell, Sofa, Sun, Sunset } from 'lucide-react';
+import { deletePlan, loadPlan, TARDE_DESDE, type DietPlan, type Escenario, type PlanMeal } from '../lib/plan.ts';
 
 const ORDER: PlanMeal[] = ['desayuno', 'mediaManana', 'comida', 'merienda', 'cena'];
 const fecha = (f: string) => new Date(f + 'T12:00').toLocaleDateString('es-ES', { day: 'numeric', month: 'long', year: 'numeric' });
@@ -20,10 +20,11 @@ export default function DietPlanCard() {
     );
   }
 
-  const day = (k: 'descanso' | 'entreno') => (
+  const tarde = !!plan.comidas.entrenoTarde;
+  const day = (k: Escenario) => (
     <dl>
       {ORDER.map((m) => {
-        const d = plan.comidas[k][m];
+        const d = plan.comidas[k]?.[m];
         return d ? [<dt key={m + 't'}>{d.titulo.replace(/ \(.*\)$/, '')}</dt>, <dd key={m + 'd'}>{d.raciones}</dd>] : null;
       })}
     </dl>
@@ -33,16 +34,23 @@ export default function DietPlanCard() {
     <section className="card plan-card">
       <h2 className="card-title"><ClipboardList size={15} /> Plan del dietista</h2>
       <p className="small muted">Del {fecha(plan.fecha)}. Raciones de hidratos · proteína · grasa (10 g cada una).</p>
-      <div className="plan-days">
+      <div className={`plan-days ${tarde ? 'three' : ''}`}>
         <div>
           <h3><Sofa size={13} style={{ verticalAlign: '-2px' }} /> Sin entreno</h3>
           {day('descanso')}
         </div>
         <div>
-          <h3><Dumbbell size={13} style={{ verticalAlign: '-2px' }} /> Con entreno</h3>
+          <h3>{tarde ? <><Sun size={13} style={{ verticalAlign: '-2px' }} /> Entreno de mañana</> : <><Dumbbell size={13} style={{ verticalAlign: '-2px' }} /> Con entreno</>}</h3>
           {day('entreno')}
         </div>
+        {tarde && (
+          <div>
+            <h3><Sunset size={13} style={{ verticalAlign: '-2px' }} /> Entreno de tarde</h3>
+            {day('entrenoTarde')}
+          </div>
+        )}
       </div>
+      {tarde && <p className="small muted">La app usa el de tarde cuando el entreno de ese día es a partir de las {TARDE_DESDE}:00 (según la hora de «Entrenamiento semanal»). Sin hora, el de mañana.</p>}
 
       <h3>Verdura</h3>
       <p className="small">{plan.verdura.texto}</p>

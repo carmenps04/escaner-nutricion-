@@ -98,7 +98,7 @@ test('comida con alimentos naturales: batata y pepino', async () => {
 });
 
 // ── Plan del dietista ─────────────────────────────────────────────
-import { fruitPortion, fruitRaciones, mealTarget, planPortion, vegRule, type DietPlan } from '../src/lib/plan.ts';
+import { escenario, fruitPortion, fruitRaciones, hasTarde, mealTarget, planPortion, vegRule, type DietPlan } from '../src/lib/plan.ts';
 
 const PLAN: DietPlan = {
   fecha: '2026-01-01',
@@ -149,6 +149,33 @@ test('plan: objetivo de cada comida en gramos', () => {
   assert.deepEqual([t.hc, t.prot, t.grasa], [60, 50, 20]);
   assert.equal(mealTarget(PLAN, 'Desayuno', true)!.titulo, 'Ingesta post-entrenamiento');
   assert.equal(mealTarget(PLAN, 'Merienda', false), null);
+});
+
+test('plan: entreno de mañana o de tarde según la hora', () => {
+  const P3: DietPlan = {
+    ...PLAN,
+    comidas: {
+      descanso: { desayuno: { titulo: 'Desayuno', raciones: '3.2.1', grupos: [] } },
+      entreno: { desayuno: { titulo: 'Desayuno (café pre-entreno + post-entreno)', raciones: '8.4.1', grupos: [] } },
+      entrenoTarde: {
+        desayuno: { titulo: 'Desayuno', raciones: '1.1.0 (B: 1.3.0)', grupos: [] },
+        comida: { titulo: 'Comida pre-entreno', raciones: '8.3.1', grupos: [] },
+      },
+    },
+  };
+  assert.equal(escenario(P3, true, '07:30'), 'entreno');
+  assert.equal(escenario(P3, true, '17:00'), 'entrenoTarde');
+  assert.equal(escenario(P3, true, '12:00'), 'entrenoTarde');
+  assert.equal(escenario(P3, true, undefined), 'entreno'); // sin hora: mañana
+  assert.equal(escenario(P3, false, '17:00'), 'descanso');
+  assert.equal(escenario(PLAN, true, '17:00'), 'entreno'); // plan sin tarde: como siempre
+  assert.equal(mealTarget(P3, 'Desayuno', true, '08:00')!.raciones, '8.4.1');
+  const d = mealTarget(P3, 'Desayuno', true, '16:30')!;
+  assert.deepEqual([d.hc, d.prot, d.grasa], [10, 10, 0]); // opción A (primeras raciones)
+  assert.equal(mealTarget(P3, 'Almuerzo', true, '16:30')!.titulo, 'Comida pre-entreno');
+  assert.equal(mealTarget(P3, 'Cena', true, '16:30'), null);
+  assert.equal(hasTarde(P3), true);
+  assert.equal(hasTarde(PLAN), false);
 });
 
 // ── Búsqueda de alternativas: reintento y mensajes ─────────────────

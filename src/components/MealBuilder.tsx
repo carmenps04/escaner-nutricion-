@@ -22,6 +22,8 @@ interface Props {
   taken?: string[];
   /** Día de entreno: cambia las raciones del plan del dietista. */
   entreno: boolean;
+  /** Hora del entreno de ese día: elige entre el plan de mañana y el de tarde. */
+  hora?: string;
   /** Lo que suma la comida mientras se prepara, para ver cómo quedaría el día. */
   onDraft?: (t: Totals | null) => void;
   onSave: (e: Omit<DiaryEntry, 'id'>) => void;
@@ -32,7 +34,7 @@ interface Props {
  * Comida con varios ingredientes: se eligen productos ya escaneados (historial) con su cantidad y la
  * app suma calorías y macros.
  */
-export default function MealBuilder({ initial, taken = [], entreno, onDraft, onSave, onCancel }: Props) {
+export default function MealBuilder({ initial, taken = [], entreno, hora, onDraft, onSave, onCancel }: Props) {
   // Cada comida tiene su hora habitual; la hora del reloj no se usa.
   const [name, setName] = useState(() => (initial && MEALS.includes(initial.name) ? initial.name : nextMeal(taken)));
   const [time, setTime] = useState(() => initial?.time ?? MEAL_TIMES[name]);
@@ -83,7 +85,7 @@ export default function MealBuilder({ initial, taken = [], entreno, onDraft, onS
   useDraft(onDraft, items.length ? total : null);
   // Plan del dietista: raciones de esta comida, verdura limitada y raciones de fruta.
   const plan = useMemo(() => loadPlan(), []);
-  const target = mealTarget(plan, name, entreno);
+  const target = mealTarget(plan, name, entreno, hora);
   const limited = items.filter((it) => vegRule(plan, it.product) === 'limitada');
   const limitedG = limited.reduce((a, it) => a + itemGrams(it), 0);
 

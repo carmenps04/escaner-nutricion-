@@ -6,7 +6,7 @@ import type { Product } from '../lib/types.ts';
 import { dowOf, type Today } from '../lib/training.ts';
 import { addEntry, dayKey, itemGrams, MEAL_TIMES, nextMeal, loadDay, remaining, removeEntry, totals, updateEntry, forGrams, type DiaryEntry, type Totals, kcalLevel, type KcalLevel } from '../lib/diary.ts';
 import { fmt, plural } from '../lib/evaluate.ts';
-import { loadPlan, mealTarget } from '../lib/plan.ts';
+import { escenario, hasTarde, loadPlan, mealTarget } from '../lib/plan.ts';
 import { useDraft, VsPlan } from './MealBuilder.tsx';
 import { saveDaySummary } from '../lib/resumen.ts';
 
@@ -33,6 +33,9 @@ export default function DiaryPage({ profile, hoy, onOpen, toast }: Props) {
   void version;
   // Hoy manda el ajuste del día; otros días, la semana del perfil.
   const entreno = isToday ? hoy.entreno : (profile.semana ?? []).some((t) => t.dow === dowOf(date));
+  const hora = !entreno ? undefined : isToday ? hoy.hora : (profile.semana ?? []).find((t) => t.dow === dowOf(date))?.hora;
+  const dietPlan = useMemo(() => loadPlan(), [version]);
+  const momento = hasTarde(dietPlan) && entreno ? (escenario(dietPlan, entreno, hora) === 'entrenoTarde' ? ' de tarde' : ' de mañana') : '';
   const plan = entreno ? profile.entreno : profile.descanso;
   const maintenance = (profile.gmtNeat ?? 0) + (entreno ? profile.gastoEntreno ?? 0 : 0);
   // Comida que se está añadiendo o editando: el resumen enseña cómo quedaría el día con ella.
@@ -81,7 +84,7 @@ export default function DiaryPage({ profile, hoy, onOpen, toast }: Props) {
         <button className="icon-btn" aria-label="Día anterior" onClick={() => shift(-1)}><ChevronLeft size={20} /></button>
         <div>
           <strong>{label}</strong>
-          <span>{entreno ? <><Dumbbell size={13} /> Día de entreno</> : <><Sofa size={13} /> Día sin entreno</>} · {fmt(plan.kcal, 0)} kcal</span>
+          <span>{entreno ? <><Dumbbell size={13} /> Día de entreno{momento}</> : <><Sofa size={13} /> Día sin entreno</>} · {fmt(plan.kcal, 0)} kcal</span>
         </div>
         <button className="icon-btn" aria-label="Día siguiente" onClick={() => shift(1)} disabled={isToday}><ChevronRight size={20} /></button>
       </div>
@@ -124,12 +127,12 @@ export default function DiaryPage({ profile, hoy, onOpen, toast }: Props) {
           </div>
         )}
         {adding === 'meal' && (
-          <MealBuilder taken={taken} entreno={entreno} onDraft={onDraft()} onCancel={() => setAdding(null)} onSave={(e) => { addEntry(e, key); setAdding(null); refresh(); toast('Comida añadida al diario'); }} />
+          <MealBuilder taken={taken} entreno={entreno} hora={hora} onDraft={onDraft()} onCancel={() => setAdding(null)} onSave={(e) => { addEntry(e, key); setAdding(null); refresh(); toast('Comida añadida al diario'); }} />
         )}
         {adding === 'manual' && <ManualEntry defaultTime={MEAL_TIMES[nextMeal(taken)]} onDraft={onDraft()} onCancel={() => setAdding(null)} onAdd={(e) => { addEntry(e, key); setAdding(null); refresh(); toast('Añadido al diario'); }} />}
         {entries.length ? (
           <div className="entries">
-            {entries.map((e) => <EntryRow key={e.id} e={e} day={key} entreno={entreno} taken={taken} onDraft={onDraft(e.id)} onOpen={onOpen} onChange={refresh} />)}
+            {entries.map((e) => <EntryRow key={e.id} e={e} day={key} entreno={entreno} hora={hora} taken={taken} onDraft={onDraft(e.id)} onOpen={onOpen} onChange={refresh} />)}
           </div>
         ) : (
           !adding && <p className="empty">Aún no has apuntado nada {isToday ? 'hoy' : 'este día'}.</p>
@@ -210,8 +213,8 @@ function DraftStrip({ t, before, plan, tone }: { t: Totals; before: Totals; plan
   );
 }
 
-function EntryRow({ e, day, entreno, taken, onDraft, onOpen, onChange }: { e: DiaryEntry; day: string; entreno: boolean; taken: string[]; onDraft: (t: Totals | null) => void; onOpen: (p: Product) => void; onChange: () => void }) {
-  const target = useMemo(() => mealTarget(loadPlan(), e.name, entreno), [e.name, entreno]);
+function EntryRow({ e, day, entreno, hora, taken, onDraft, onOpen, onChange }: { e: DiaryEntry; day: string; entreno: boolean; hora?: string; taken: string[]; onDraft: (t: Totals | null) => void; onOpen: (p: Product) => void; onChange: () => void }) {
+  const target = useMemo(() => mealTarget(loadPlan(), e.name, entreno, hora), [e.name, entreno, hora]);
   const [editing, setEditing] = useState(false);
   const [qty, setQty] = useState(String(e.units ?? e.grams ?? '').replace('.', ','));
   const [time, setTime] = useState(e.time);
@@ -232,7 +235,7 @@ function EntryRow({ e, day, entreno, taken, onDraft, onOpen, onChange }: { e: Di
   if (editing && e.items) {
     return (
       <div className="entry">
-        <MealBuilder initial={e} taken={taken} entreno={entreno} onDraft={onDraft} onCancel={() => setEditing(false)} onSave={(m) => { updateEntry(e.id, m, day); setEditing(false); onChange(); }} />
+        <MealBuilder initial={e} taken={taken} entreno={entreno} hora={hora} onDraft={onDraft} onCancel={() => setEditing(false)} onSave={(m) => { updateEntry(e.id, m, day); setEditing(false); onChange(); }} />
       </div>
     );
   }
