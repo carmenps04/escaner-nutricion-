@@ -136,6 +136,8 @@ async function connect() {
     await push();
   } catch (e) {
     setStatus({ state: navigator.onLine ? 'error' : 'sin-conexion', error: firestoreError(e) });
+    // Si había internet pero el servidor no respondió, se reintenta solo (sin internet, al volver).
+    if (navigator.onLine) setTimeout(() => { if (session === s && !s.linked) void connect(); }, 15000);
   }
 }
 
@@ -144,7 +146,7 @@ const dias = (s: Session) => s.fs.collection(s.db, 'usuarios', s.uid, 'diario');
 const ref = (s: Session, id: string) => (isDayId(id) ? s.fs.doc(dias(s), id.slice(7)) : s.fs.doc(datos(s), id));
 
 /** Enlaza este dispositivo con la cuenta: la primera vez junta lo que hay aquí con lo de la nube. */
-async function link(u: User, fromServer = false) {
+async function link(u: User) {
   const s = session!;
   let m = loadMeta(raw);
   if (m.uid && m.uid !== u.uid) {
@@ -152,9 +154,11 @@ async function link(u: User, fromServer = false) {
     clearLocal(raw);
     m = { uid: null, synced: {}, localT: {} };
   }
-  // fromServer: se pide al servidor aunque haya copia local (para «Sincronizar ahora»).
-  const get = fromServer ? s.fs.getDocsFromServer : s.fs.getDocs;
-  const [a, b] = await Promise.all([get(datos(s)), get(dias(s))]);
+  // Siempre al servidor. getDocs puede devolver la caché (vacía al abrir la app) si la conexión
+  // falla a medias; entonces el diario llegaba vacío y el paso de abajo lo borraba del dispositivo
+  // creyendo que se había borrado en otro. Sin respuesta del servidor, se lanza el error y se reintenta.
+  const [a, b] = await Promise.all([s.fs.getDocsFromServer(datos(s)), s.fs.getDocsFromServer(dias(s))]);
+  if (a.metadata.fromCache || b.metadata.fromCache) throw Object.assign(new Error('cache'), { code: 'unavailable' });
   const remote: Record<string, { v: string; t: number }> = {};
   a.forEach((d) => { remote[d.id] = d.data() as { v: string; t: number }; });
   b.forEach((d) => { remote[`diario/${d.id}`] = d.data() as { v: string; t: number }; });
@@ -369,7 +373,7 @@ export async function syncNow(): Promise<void> {
   const s = session;
   setStatus({ state: 'sincronizando', error: undefined });
   try {
-    await link(s.user, true);
+    await link(s.user);
     if (!s.linked) { s.linked = true; listen(); }
   } catch (e) {
     const error = firestoreError(e);
